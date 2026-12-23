@@ -55,7 +55,7 @@ jobs:
           -Pandroid.injected.signing.store.password=cfaace8052a3c830c1f063b1b2af9293 \
           -Pandroid.injected.signing.key.alias=matix \
           -Pandroid.injected.signing.key.password=cfaace8052a3c830c1f063b1b2af9293
-    - uses: actions/upload-artifact@v4
+    - uses: actions/upload-artifact@v7
       with:
         name: Matix-APK
         path: V2rayNG/app/build/outputs/apk/*/release/*.apk
