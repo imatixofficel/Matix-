@@ -1,6 +1,10 @@
 name: Build Matix APK
 on:
   workflow_dispatch:
+    inputs:
+      worker_url:
+        description: 'Worker URL, e.g. https://name.workers.dev'
+        required: true
 permissions:
   contents: read
 jobs:
@@ -30,12 +34,23 @@ jobs:
       run: |
         mkdir -p V2rayNG/app/libs
         curl -fL -o V2rayNG/app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
+    - name: Set server address
+      env:
+        URL: ${{ inputs.worker_url }}
+      run: |
+        URL="${URL%/}"
+        [[ "$URL" =~ ^https://[A-Za-z0-9.-]+$ ]] || { echo "::error::worker_url must look like https://name.workers.dev"; exit 1; }
+        sed -i "s#MATIX_SERVER_URL#$URL#" V2rayNG/app/src/main/java/com/v2ray/ang/ui/MatixSync.kt
     - name: Build signed APK
       run: |
         cd V2rayNG
         echo "sdk.dir=$ANDROID_HOME" > local.properties
-        chmod +x gradlew
-        ./gradlew assembleRelease -PNDK_VERSION="$NDK_VERSION" \
+        if [ -f gradle/wrapper/gradle-wrapper.jar ]; then GRADLE="bash gradlew"; else
+          V=$(grep -oE 'gradle-[0-9.]+-(bin|all)' gradle/wrapper/gradle-wrapper.properties | grep -oE '[0-9]+(\.[0-9]+)+')
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-$V-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp && GRADLE=/tmp/gradle-$V/bin/gradle
+        fi
+        $GRADLE assembleRelease -PNDK_VERSION="$NDK_VERSION" \
           -Pandroid.injected.signing.store.file=$PWD/app/matix.p12 \
           -Pandroid.injected.signing.store.password=cfaace8052a3c830c1f063b1b2af9293 \
           -Pandroid.injected.signing.key.alias=matix \

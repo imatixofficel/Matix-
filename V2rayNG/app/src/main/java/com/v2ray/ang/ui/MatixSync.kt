@@ -10,11 +10,26 @@ import java.net.URL
 object MatixSync {
     fun prefs(c: Context) = c.getSharedPreferences("matix", Context.MODE_PRIVATE)
 
+    const val SERVER = "MATIX_SERVER_URL"
+
+    /** Blocking call: exchanges the personal code for a token, then syncs. */
+    fun link(c: Context, code: String): Boolean = runCatching {
+        val post = URL("$SERVER/api/app/link").openConnection() as HttpURLConnection
+        post.doOutput = true
+        post.connectTimeout = 10000
+        post.readTimeout = 10000
+        post.setRequestProperty("content-type", "application/json")
+        post.outputStream.use { it.write(JSONObject().put("code", code.trim()).toString().toByteArray()) }
+        val token = JSONObject(post.inputStream.bufferedReader().readText()).getString("token")
+        prefs(c).edit().putString("token", token).apply()
+        sync(c) >= 0
+    }.getOrDefault(false)
+
     /** Blocking call. Returns the number of new subscriptions, or -1 on failure. */
     fun sync(c: Context): Int = runCatching {
         val p = prefs(c)
         val token = p.getString("token", null) ?: return -1
-        val get = URL(p.getString("server", "") + "/api/app/sync").openConnection() as HttpURLConnection
+        val get = URL("$SERVER/api/app/sync").openConnection() as HttpURLConnection
         get.connectTimeout = 10000
         get.readTimeout = 10000
         get.setRequestProperty("authorization", "Bearer $token")

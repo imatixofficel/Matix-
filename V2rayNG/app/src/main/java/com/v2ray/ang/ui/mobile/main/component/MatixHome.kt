@@ -31,6 +31,7 @@ import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -47,6 +48,10 @@ fun MatixHome(vm: MainViewModel, onAction: (MainAction) -> Unit, onMenu: () -> U
     val uri = LocalUriHandler.current
     var account by remember { mutableStateOf(MatixSync.prefs(context).getString("data", null)) }
     val servers by vm.serversForGroup(ui.selectedGroupId).collectAsState()
+    var code by rememberSaveable { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var linking by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var add by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
     var seconds by rememberSaveable { mutableIntStateOf(0) }
@@ -167,9 +172,18 @@ fun MatixHome(vm: MainViewModel, onAction: (MainAction) -> Unit, onMenu: () -> U
                             1 -> {
                                 val data = runCatching { JSONObject(account!!) }.getOrNull()
                                 Item("موجودی کیف پول", "${data?.optLong("wallet") ?: 0} تومان")
-                                Button({ runCatching { uri.openUri("https://t.me/MatixNETbot?start=app") } }, Modifier.fillMaxWidth()) {
-                                    Text("دریافت کد و اتصال به ربات")
-                                }
+                                OutlinedTextField(code, { code = it }, Modifier.fillMaxWidth(), label = { Text("کد اختصاصی") }, singleLine = true)
+                                Button({
+                                    scope.launch {
+                                        linking = true
+                                        val ok = withContext(Dispatchers.IO) { MatixSync.link(context, code) }
+                                        account = MatixSync.prefs(context).getString("data", null)
+                                        message = if (ok) "حساب وصل شد" else "کد نادرست است یا ارتباط برقرار نشد"
+                                        linking = false
+                                    }
+                                }, Modifier.fillMaxWidth(), enabled = !linking && code.isNotBlank()) { Text("اتصال حساب") }
+                                if (message.isNotEmpty()) Text(message, color = if (message == "حساب وصل شد") Color(0xFF22C55E) else Color(0xFFEF4444))
+                                TextButton({ runCatching { uri.openUri("https://t.me/MatixNETbot?start=app") } }) { Text("دریافت کد از ربات") }
                                 val subs = data?.optJSONArray("subs")
                                 for (i in 0 until (subs?.length() ?: 0)) {
                                     val x = subs!!.getJSONObject(i)
@@ -185,7 +199,7 @@ fun MatixHome(vm: MainViewModel, onAction: (MainAction) -> Unit, onMenu: () -> U
                             else -> {
                                 Text("به نام پروردگار", color = c.onBackground, fontSize = 20.sp)
                                 Item("Matix چیست؟", "برنامه اتصال فروشگاه Matix؛ بر پایه v2rayNG با مجوز GPL-3.0")
-                                Item("۱. اتصال حساب", "در بخش حساب دکمه «دریافت کد» را بزنید.")
+                                Item("۱. اتصال حساب", "از ربات کد بگیرید و در بخش حساب وارد کنید.")
                                 Item("۲. اتصال", "دکمه وسط را بزنید و اجازه VPN را تأیید کنید.")
                                 Item("۳. اگر وصل نشد", "اشتراک را به‌روز کنید و سرور دیگری انتخاب کنید.")
                             }
