@@ -1,0 +1,46 @@
+name: Build Matix APK
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NDK_VERSION: '30.0.16248370'
+    steps:
+    - uses: actions/checkout@v4
+    - name: Get sources of the two cores
+      run: |
+        rm -rf AndroidLibXrayLite hev-socks5-tunnel
+        git clone --depth 1 --recursive https://github.com/heiher/hev-socks5-tunnel
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+    - name: Install SDK and NDK
+      run: |
+        yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-37.1" "build-tools;37.0.0" "ndk;$NDK_VERSION" > /dev/null || true
+        echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> $GITHUB_ENV
+    - name: Build hevtun
+      run: |
+        bash compile-hevtun.sh
+        cp -r libs V2rayNG/app
+    - name: Download libv2ray
+      run: |
+        mkdir -p V2rayNG/app/libs
+        curl -fL -o V2rayNG/app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
+    - name: Build signed APK
+      run: |
+        cd V2rayNG
+        echo "sdk.dir=$ANDROID_HOME" > local.properties
+        chmod +x gradlew
+        ./gradlew assembleRelease -PNDK_VERSION="$NDK_VERSION" \
+          -Pandroid.injected.signing.store.file=$PWD/app/matix.p12 \
+          -Pandroid.injected.signing.store.password=cfaace8052a3c830c1f063b1b2af9293 \
+          -Pandroid.injected.signing.key.alias=matix \
+          -Pandroid.injected.signing.key.password=cfaace8052a3c830c1f063b1b2af9293
+    - uses: actions/upload-artifact@v4
+      with:
+        name: Matix-APK
+        path: V2rayNG/app/build/outputs/apk/*/release/*.apk
