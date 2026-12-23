@@ -164,9 +164,7 @@ fun MainScreen(
         }
     ) {
         if (!showServers) {
-            MatixHome(mainViewModel, onAction,
-                onMenu = { onNavigate(MainDestination.Settings) },
-                onServers = { showServers = true })
+            MatixHome(mainViewModel, onAction, onNavigate)
         } else Scaffold(
             contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
             topBar = {
